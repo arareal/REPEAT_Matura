@@ -14,6 +14,7 @@ export {
   getMessagingGroupByPlatform,
   getAllMessagingGroups,
   getMessagingGroupsByChannel,
+  getMessagingGroupsByAgentGroup,
   updateMessagingGroup,
   deleteMessagingGroup,
   createMessagingGroupAgent,
@@ -42,3 +43,43 @@ export {
   deletePendingApproval,
   getPendingApprovalsByAction,
 } from './sessions.js';
+export {
+  createDestination,
+  getDestinations,
+  getDestinationByName,
+  getDestinationByTarget,
+  hasDestination,
+  deleteDestination,
+} from '../modules/agent-to-agent/db/agent-destinations.js';
+export {
+  addMember,
+  removeMember,
+  getMembers,
+  isMember,
+  hasMembershipRow,
+} from '../modules/permissions/db/agent-group-members.js';
+export {
+  createUser,
+  upsertUser,
+  getUser,
+  getAllUsers,
+  updateDisplayName,
+  deleteUser,
+} from '../modules/permissions/db/users.js';
+export {
+  grantRole,
+  revokeRole,
+  getUserRoles,
+  isOwner,
+  isGlobalAdmin,
+  isAdminOfAgentGroup,
+  getAdminsOfAgentGroup,
+  getGlobalAdmins,
+  getOwners,
+} from '../modules/permissions/db/user-roles.js';
+export {
+  upsertUserDm,
+  getUserDm,
+  getUserDmsForUser,
+  deleteUserDm,
+} from '../modules/permissions/db/user-dms.js';
