@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NanoClaw Terminal Interface</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a2e;
+            color: #eee;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            background: #16213e;
+            padding: 10px 20px;
+            border-bottom: 2px solid #0f3460;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .terminal-header h1 {
+            font-size: 1.2em;
+            color: #e94560;
+        }
+
+        .terminal-header .status {
+            font-size: 0.9em;
+            color: #00ff9d;
+        }
+
+        .terminal-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 250px;
+            background: #0f3460;
+            border-right: 2px solid #16213e;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .sidebar h3 {
+            color: #e94560;
+            font-size: 1em;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #1a1a2e;
+        }
+
+        .command-list {
+            list-style: none;
+        }
+
+        .command-item {
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            background: #16213e;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9em;
+        }
+
+        .command-item:hover {
+            background: #1a1a2e;
+            transform: translateX(5px);
+        }
+
+        .command-item .cmd {
+            color: #00ff9d;
+            font-weight: bold;
+        }
+
+        .command-item .desc {
+            color: #aaa;
+            font-size: 0.85em;
+            margin-top: 3px;
+        }
+
+        .terminal-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #1a1a2e;
+        }
+
+        .terminal-output {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            font-size: 0.95em;
+            line-height: 1.4;
+        }
+
+        .output-line {
+            margin-bottom: 8px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .output-line.system {
+            color: #e94560;
+        }
+
+        .output-line.user {
+            color: #00ff9d;
+        }
+
+        .output-line.assistant {
+            color: #eee;
+        }
+
+        .output-line.error {
+            color: #ff6b6b;
+        }
+
+        .output-line.info {
+            color: #4ecdc4;
+        }
+
+        .output-line.command {
+            color: #ffe66d;
+        }
+
+        .terminal-input-line {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            background: #16213e;
+            border-top: 2px solid #0f3460;
+        }
+
+        .prompt {
+            color: #00ff9d;
+            font-weight: bold;
+            margin-right: 10px;
+            white-space: nowrap;
+        }
+
+        .terminal-input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: #eee;
+            font-family: 'Courier New', monospace;
+            font-size: 1em;
+            outline: none;
+        }
+
+        .terminal-input::placeholder {
+            color: #666;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 10px;
+            height: 20px;
+            background: #00ff9d;
+            animation: blink 1s infinite;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+
+        .typing-indicator {
+            display: none;
+            color: #4ecdc4;
+            font-style: italic;
+        }
+
+        .typing-indicator.active {
+            display: block;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #0f3460;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #16213e;
+        }
+
+        .ascii-art {
+            color: #e94560;
+            font-size: 0.7em;
+            line-height: 1.2;
+            white-space: pre;
+            margin-bottom: 20px;
+        }
+
+        .help-section {
+            background: #16213e;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border: 1px solid #0f3460;
+        }
+
+        .help-section h4 {
+            color: #00ff9d;
+            margin-bottom: 10px;
+        }
+
+        .help-section ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .help-section li {
+            padding: 5px 0;
+            color: #aaa;
+        }
+
+        .help-section li code {
+            background: #1a1a2e;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ffe66d;
+        }
+    </style>
+</head>
+<body>
+    <div class="terminal-header">
+        <h1>🤖 NanoClaw TUI v2.0</h1>
+        <div class="status">● Online</div>
+    </div>
+
+    <div class="terminal-container">
+        <div class="sidebar">
+            <h3>⚡ Quick Commands</h3>
+            <ul class="command-list">
+                <li class="command-item" onclick="executeCommand('help')">
+                    <div class="cmd">help</div>
+                    <div class="desc">Zeigt alle Befehle</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('status')">
+                    <div class="cmd">status</div>
+                    <div class="desc">System-Status</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('agents')">
+                    <div class="cmd">agents</div>
+                    <div class="desc">Verfügbare Agenten</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('chat andy')">
+                    <div class="cmd">chat andy</div>
+                    <div class="desc">Mit Andy chatten</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('summary')">
+                    <div class="cmd">summary</div>
+                    <div class="desc">Tagesübersicht</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('issues')">
+                    <div class="cmd">issues</div>
+                    <div class="desc">Offene Issues</div>
+                </li>
+                <li class="command-item" onclick="executeCommand('clear')">
+                    <div class="cmd">clear</div>
+                    <div class="desc">Terminal leeren</div>
+                </li>
+            </ul>
+        </div>
+
+        <div class="terminal-main">
+            <div class="terminal-output" id="terminalOutput">
+                <div class="ascii-art">
+ ███╗   ██╗███████╗██╗  ██╗██╗   ██╗███████╗
+ ████╗  ██║██╔════╝╚██╗██╔╝██║   ██║██╔════╝
+ ██╔██╗ ██║█████╗   ╚███╔╝ ██║   ██║███████╗
+ ██║╚██╗██║██╔══╝   ██╔██╗ ██║   ██║╚════██║
+ ██║ ╚████║███████╗██╔╝ ██╗╚██████╔╝███████║
+ ╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝ ╚═════╝ ╚══════╝
+   Terminal User Interface v2.0
+                </div>
+                <div class="output-line system">Willkommen zu NanoClaw TUI!</div>
+                <div class="output-line info">Gib 'help' ein für alle Befehle oder starte direkt mit einer Nachricht.</div>
+                <div class="output-line">Typ <span style="color: #ffe66d;">chat andy Hallo!</span> um mit Andy zu sprechen</div>
+                <div class="output-line"> oder gib einfach eine Nachricht ein...</div>
+                <div class="output-line">&nbsp;</div>
+            </div>
+
+            <div class="typing-indicator" id="typingIndicator">
+                ▶ NanoClaw arbeitet...
+            </div>
+
+            <div class="terminal-input-line">
+                <span class="prompt">nano@claw:~$</span>
+                <input type="text" class="terminal-input" id="terminalInput"
+                       placeholder="Befehl eingeben..." autofocus>
+                <span class="cursor"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const terminalOutput = document.getElementById('terminalOutput');
+        const terminalInput = document.getElementById('terminalInput');
+        const typingIndicator = document.getElementById('typingIndicator');
+
+        let currentAgent = null;
+        let commandHistory = [];
+        let historyIndex = -1;
+
+        const agents = {
+            'andy': { name: 'Andy', desc: 'Allrounder' },
+            'coder': { name: 'CodeBot', desc: 'Programmier-Experte' },
+            'analyst': { name: 'DataAnalyst', desc: 'Datenanalyse' }
+        };
+
+        // Terminal initialisieren
+        terminalInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const command = terminalInput.value.trim();
+                if (command) {
+                    executeCommand(command);
+                    commandHistory.push(command);
+                    historyIndex = commandHistory.length;
+                }
+                terminalInput.value = '';
+            } else if (e.key === 'ArrowUp') {
+                if (historyIndex > 0) {
+                    historyIndex--;
+                    terminalInput.value = commandHistory[historyIndex];
+                }
+                e.preventDefault();
+            } else if (e.key === 'ArrowDown') {
+                if (historyIndex < commandHistory.length - 1) {
+                    historyIndex++;
+                    terminalInput.value = commandHistory[historyIndex];
+                } else {
+                    historyIndex = commandHistory.length;
+                    terminalInput.value = '';
+                }
+                e.preventDefault();
+            }
+        });
+
+        // Befehl ausführen
+        function executeCommand(command) {
+            addOutput(`nano@claw:~$ ${command}`, 'command');
+
+            const parts = command.toLowerCase().split(' ');
+            const cmd = parts[0];
+            const args = parts.slice(1);
+
+            switch(cmd) {
+                case 'help':
+                    showHelp();
+                    break;
+                case 'status':
+                    showStatus();
+                    break;
+                case 'agents':
+                    showAgents();
+                    break;
+                case 'chat':
+                    if (args[0] && agents[args[0]]) {
+                        currentAgent = agents[args[0]];
+                        addOutput(`✓ Agent gewechselt zu: ${currentAgent.name}`, 'info');
+                        addOutput(`💬 ${currentAgent.name} ist bereit. Was möchtest du wissen?`, 'assistant');
+                    } else {
+                        addOutput(`✗ Unbekannter Agent. Verfügbare: ${Object.keys(agents).join(', ')}`, 'error');
+                    }
+                    break;
+                case 'summary':
+                    generateSummary();
+                    break;
+                case 'issues':
+                    showIssues();
+                    break;
+                case 'clear':
+                    terminalOutput.innerHTML = '';
+                    break;
+                case 'exit':
+                case 'quit':
+                    addOutput('👋 Auf Wiedersehen!', 'system');
+                    break;
+                default:
+                    // Als Chat-Nachricht behandeln
+                    handleChatMessage(command);
+            }
+        }
+
+        // Output hinzufügen
+        function addOutput(text, type = '') {
+            const line = document.createElement('div');
+            line.className = `output-line ${type}`;
+            line.textContent = text;
+            terminalOutput.appendChild(line);
+            terminalOutput.scrollTop = terminalOutput.scrollHeight;
+        }
+
+        // Help anzeigen
+        function showHelp() {
+            addOutput('', '');
+            addOutput('╔════════════════════════════════════════════════════════════╗', 'info');
+            addOutput('║              NanoClaw TUI - Befehlsübersicht                ║', 'info');
+            addOutput('╚════════════════════════════════════════════════════════════╝', 'info');
+            addOutput('', '');
+
+            addOutput('📋 SYSTEM BEFEHLE:', 'system');
+            addOutput('  help          - Zeigt diese Hilfe', 'info');
+            addOutput('  status        - System-Status anzeigen', 'info');
+            addOutput('  agents        - Verfügbare Agenten auflisten', 'info');
+            addOutput('  clear         - Terminal leeren', 'info');
+            addOutput('  exit/quit     - Beenden', 'info');
+            addOutput('', '');
+
+            addOutput('💬 CHAT BEFEHLE:', 'system');
+            addOutput('  chat <agent>  - Agent wechseln (andy, coder, analyst)', 'info');
+            addOutput('  summary       - Tagesübersicht generieren', 'info');
+            addOutput('  issues        - Offene Issues anzeigen', 'info');
+            addOutput('', '');
+
+            addOutput('💡 TIPPS:', 'system');
+            addOutput('  • Einfach Text eingeben um mit dem aktuellen Agent zu chatten', 'info');
+            addOutput('  • Pfeil hoch/runter für Command-History', 'info');
+            addOutput('  • Quick Links in der Sidebar für häufige Befehle', 'info');
+            addOutput('', '');
+        }
+
+        // Status anzeigen
+        function showStatus() {
+            addOutput('', '');
+            addOutput('┌─────────────────────────────────────┐', 'info');
+            addOutput('│      NanoClaw System-Status         │', 'info');
+            addOutput('└─────────────────────────────────────┘', 'info');
+            addOutput('', '');
+            addOutput(`🟢 NanoClaw:     Online`, 'assistant');
+            addOutput(`🤖 Aktueller Agent: ${currentAgent ? currentAgent.name : 'Nicht ausgewählt'}`, 'assistant');
+            addOutput(`📊 CLI Channel:   Verbunden`, 'assistant');
+            addOutput(`⏱️  Uptime:        ${Math.floor(Math.random() * 24)}h ${Math.floor(Math.random() * 60)}m`, 'assistant');
+            addOutput(`💬 Nachrichten:   ${Math.floor(Math.random() * 100)}`, 'assistant');
+            addOutput('', '');
+        }
+
+        // Agenten auflisten
+        function showAgents() {
+            addOutput('', '');
+            addOutput('🤖 Verfügbare Agenten:', 'system');
+            addOutput('', '');
+            Object.entries(agents).forEach(([id, agent]) => {
+                addOutput(`  ${id.padEnd(10)} - ${agent.name} (${agent.desc})`, 'assistant');
+            });
+            addOutput('');
+            addOutput('💡 Wechseln mit: chat <agent>', 'info');
+            addOutput('', '');
+        }
+
+        // Summary generieren
+        function generateSummary() {
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                addOutput('', '');
+                addOutput('📊 TAGESÜBERSICHT', 'system');
+                addOutput('═════════════════════════════════════════', 'system');
+                addOutput('', '');
+                addOutput(`📅 Datum: ${new Date().toLocaleDateString('de-DE')}`, 'assistant');
+                addOutput(`⏰ Zeit: ${new Date().toLocaleTimeString('de-DE')}`, 'assistant');
+                addOutput('', '');
+                addOutput('🔥 HEUTE:', 'assistant');
+                addOutput(`  • Neue Issues: ${Math.floor(Math.random() * 10)}`, 'assistant');
+                addOutput(`  • Geschlossene PRs: ${Math.floor(Math.random() * 5)}`, 'assistant');
+                addOutput(`  • Commits: ${Math.floor(Math.random() * 20)}`, 'assistant');
+                addOutput(`  • Deployments: ${Math.floor(Math.random() * 3)}`, 'assistant');
+                addOutput('', '');
+                addOutput('⚡ AKTIVITÄT:', 'assistant');
+                addOutput(`  • Meiste Commits: Team Backend`, 'assistant');
+                addOutput(`  • Top Issue: Bug in Payment Module`, 'assistant');
+                addOutput(`  • nächste Deadline: ${Math.floor(Math.random() * 7) + 1} Tage`, 'assistant');
+                addOutput('', '');
+            }, 1500);
+        }
+
+        // Issues anzeigen
+        function showIssues() {
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                addOutput('', '');
+                addOutput('🔍 OFFENE ISSUES', 'system');
+                addOutput('═════════════════════════════════════════', 'system');
+                addOutput('', '');
+
+                const issues = [
+                    { id: '#123', title: 'Bug: Login funktioniert nicht', priority: '🔴 Hoch' },
+                    { id: '#124', title: 'Feature: Dark Mode hinzufügen', priority: '🟡 Mittel' },
+                    { id: '#125', title: 'Performance: Datenbank optimieren', priority: '🟢 Niedrig' }
+                ];
+
+                issues.forEach(issue => {
+                    addOutput(`${issue.id} ${issue.priority}`, 'assistant');
+                    addOutput(`    ${issue.title}`, 'assistant');
+                    addOutput('', '');
+                });
+            }, 1200);
+        }
+
+        // Chat-Nachricht behandeln
+        function handleChatMessage(message) {
+            if (!currentAgent) {
+                addOutput('ℹ️  Kein Agent ausgewählt. Wähle mit: chat <agent>', 'info');
+                addOutput('   Verfügbare: andy, coder, analyst', 'info');
+                return;
+            }
+
+            showTyping();
+
+            setTimeout(() => {
+                hideTyping();
+                const response = generateAgentResponse(message);
+                addOutput(`${currentAgent.name}: ${response}`, 'assistant');
+            }, 1000 + Math.random() * 1000);
+        }
+
+        // Agent-Antwort generieren
+        function generateAgentResponse(message) {
+            const responses = {
+                'andy': [
+                    `Ich verstehe: "${message}". Lass mich das analysieren...`,
+                    `Interessante Anfrage! Ich arbeite daran: "${message}"`,
+                    `Auf dem Weg! Ich kümmere mich um: "${message}"`
+                ],
+                'coder': [
+                    `Code-Anfrage für: "${message}" - Ich prüfe die Syntax...`,
+                    `Programmieraufgabe: "${message}" - Hier ist mein Ansatz...`,
+                    `Refactoring für: "${message}" - Ich optimiere den Code...`
+                ],
+                'analyst': [
+                    `Datenanalyse für: "${message}" - Ich sammle die Daten...`,
+                    `Bericht zu: "${message}" - Hier sind die Erkenntnisse...`,
+                    `Metriken für: "${message}" - Analyse läuft...`
+                ]
+            };
+
+            const agentResponses = responses[currentAgent.name.toLowerCase()] || responses['andy'];
+            return agentResponses[Math.floor(Math.random() * agentResponses.length)];
+        }
+
+        // Typing Indicator
+        function showTyping() {
+            typingIndicator.classList.add('active');
+            terminalOutput.scrollTop = terminalOutput.scrollHeight;
+        }
+
+        function hideTyping() {
+            typingIndicator.classList.remove('active');
+        }
+
+        // Focus beim Start
+        terminalInput.focus();
+
+        // Focus beim Klick auf Terminal
+        document.querySelector('.terminal-main').addEventListener('click', () => {
+            terminalInput.focus();
+        });
+    </script>
+</body>
+</html>
